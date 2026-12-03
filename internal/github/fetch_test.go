@@ -266,6 +266,35 @@ func TestFetchTC02IssueToPullRequest(t *testing.T) {
 	assertFetchRequests(t, log, wantRequests)
 }
 
+func TestFetchTC02IssueToMergedPullRequest(t *testing.T) {
+	responses := map[string]string{
+		"/repos/octocat/hello-world/issues/5": `{
+			"number":5,"title":"Merged PR","body":"PR body",
+			"user":{"login":"octocat"},"created_at":"2026-01-15T08:00:00Z","state":"closed",
+			"html_url":"https://github.com/octocat/hello-world/pull/5",
+			"pull_request":{"merged_at":"2026-01-15T12:00:00Z"}
+		}`,
+		"/repos/octocat/hello-world/issues/5/comments": `[]`,
+		"/repos/octocat/hello-world/pulls/5/comments":  `[]`,
+		"/repos/octocat/hello-world/pulls/5/reviews":   `[]`,
+	}
+	serverURL, _ := newFetchTestServer(t, responses)
+	client, err := NewClient("", serverURL, nil)
+	if err != nil {
+		t.Fatalf("NewClient() 意外错误: %v", err)
+	}
+
+	doc, err := client.Fetch(context.Background(), parser.Target{
+		Owner: "octocat", Repo: "hello-world", Number: 5, Kind: parser.KindIssue,
+	})
+	if err != nil {
+		t.Fatalf("Fetch() 意外错误: %v", err)
+	}
+	if doc.Main.State != "merged" {
+		t.Errorf("Issue URL 指向已合并 PR 时 state = %q，期望 merged", doc.Main.State)
+	}
+}
+
 func TestFetchTC07Pagination(t *testing.T) {
 	const (
 		metadataPath = "/repos/octocat/hello-world/issues/7"

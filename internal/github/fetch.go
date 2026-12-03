@@ -2,7 +2,6 @@ package github
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -20,19 +19,23 @@ type apiLabel struct {
 	Name string `json:"name"`
 }
 
+type apiPullRequest struct {
+	MergedAt *time.Time `json:"merged_at"`
+}
+
 type apiMetadata struct {
-	Number        int                        `json:"number"`
-	Title         string                     `json:"title"`
-	Body          string                     `json:"body"`
-	User          apiUser                    `json:"user"`
-	CreatedAt     time.Time                  `json:"created_at"`
-	State         string                     `json:"state"`
-	Labels        []apiLabel                 `json:"labels"`
-	HTMLURL       string                     `json:"html_url"`
-	Reactions     apiReactions               `json:"reactions"`
-	Merged        bool                       `json:"merged"`
-	PullRequest   map[string]json.RawMessage `json:"pull_request"`
-	AnswerHTMLURL string                     `json:"answer_html_url"`
+	Number        int             `json:"number"`
+	Title         string          `json:"title"`
+	Body          string          `json:"body"`
+	User          apiUser         `json:"user"`
+	CreatedAt     time.Time       `json:"created_at"`
+	State         string          `json:"state"`
+	Labels        []apiLabel      `json:"labels"`
+	HTMLURL       string          `json:"html_url"`
+	Reactions     apiReactions    `json:"reactions"`
+	Merged        bool            `json:"merged"`
+	PullRequest   *apiPullRequest `json:"pull_request"`
+	AnswerHTMLURL string          `json:"answer_html_url"`
 }
 
 type apiComment struct {
@@ -93,7 +96,7 @@ func (c *Client) fetchIssue(ctx context.Context, target parser.Target) (Document
 
 	// TC-02：Issue URL 实际指向 PR 时复用已取得的 Issue 元数据，
 	// 仅追加 PR 的行内评论与 Review，不重复请求 pulls 元数据（plan.md §6.1）。
-	if len(metadata.PullRequest) > 0 {
+	if metadata.PullRequest != nil {
 		return c.fetchPullDocument(ctx, target, metadata)
 	}
 
@@ -187,7 +190,8 @@ func (m apiMetadata) toMain(kind parser.Kind) Main {
 		}
 	}
 	state := m.State
-	if kind == parser.KindPullRequest && m.Merged {
+	merged := m.Merged || (m.PullRequest != nil && m.PullRequest.MergedAt != nil)
+	if kind == parser.KindPullRequest && merged {
 		state = "merged"
 	}
 	return Main{

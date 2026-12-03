@@ -10,6 +10,72 @@ import (
 // TestWriteFileAtomic 覆盖 tasks.md T4.1 / spec §3.5 的原子输出契约
 // （TC-15/TC-16 机制层）。任何失败：目标不创建、已有目标不被破坏、
 // 同目录临时文件不残留——"output_file 不产生半成品"。
+func TestCleanupTemp(t *testing.T) {
+	tests := []struct {
+		name    string
+		setup   func(t *testing.T) (*os.File, string)
+		wantErr bool
+	}{
+		{
+			name: "already_closed_and_removed",
+			setup: func(t *testing.T) (*os.File, string) {
+				tmp, err := os.CreateTemp(t.TempDir(), "cleanup-*.tmp")
+				if err != nil {
+					t.Fatalf("创建临时文件: %v", err)
+				}
+				name := tmp.Name()
+				if err := tmp.Close(); err != nil {
+					t.Fatalf("关闭临时文件: %v", err)
+				}
+				if err := os.Remove(name); err != nil {
+					t.Fatalf("删除临时文件: %v", err)
+				}
+				return tmp, name
+			},
+		},
+		{
+			name: "remove_failure_is_returned",
+			setup: func(t *testing.T) (*os.File, string) {
+				tmp, err := os.CreateTemp(t.TempDir(), "cleanup-*.tmp")
+				if err != nil {
+					t.Fatalf("创建临时文件: %v", err)
+				}
+				name := tmp.Name()
+				if err := tmp.Close(); err != nil {
+					t.Fatalf("关闭临时文件: %v", err)
+				}
+				if err := os.Remove(name); err != nil {
+					t.Fatalf("删除临时文件: %v", err)
+				}
+				if err := os.Mkdir(name, 0o755); err != nil {
+					t.Fatalf("创建占位目录: %v", err)
+				}
+				if err := os.WriteFile(filepath.Join(name, "blocker"), []byte("x"), 0o600); err != nil {
+					t.Fatalf("写入占位文件: %v", err)
+				}
+				return tmp, name
+			},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tmp, name := tt.setup(t)
+			err := cleanupTemp(tmp, name)
+			if tt.wantErr && err == nil {
+				t.Fatal("cleanupTemp() 应返回清理错误，实际 nil")
+			}
+			if !tt.wantErr && err != nil {
+				t.Fatalf("cleanupTemp() 意外错误: %v", err)
+			}
+			if tt.wantErr && !strings.Contains(err.Error(), name) {
+				t.Errorf("清理错误应包含路径 %q，实际: %v", name, err)
+			}
+		})
+	}
+}
+
 func TestWriteFileAtomic(t *testing.T) {
 	tests := []struct {
 		name string

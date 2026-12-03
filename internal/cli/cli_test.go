@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -31,6 +32,25 @@ const (
 // noEnv 是无环境变量的 getenv 注入（生产路径下 client==nil 时由 Run 读取
 // GITHUB_TOKEN；本测试经注入 client 走 httptest 后端，见 TC06 用例说明）。
 func noEnv(string) string { return "" }
+
+type failingWriter struct {
+	err error
+}
+
+func (w failingWriter) Write([]byte) (int, error) {
+	return 0, w.err
+}
+
+func TestRunDiagnosticWriteFailure(t *testing.T) {
+	var stdout bytes.Buffer
+	stderr := failingWriter{err: errors.New("stderr unavailable")}
+	if code := Run(nil, &stdout, stderr, noEnv, nil); code != 3 {
+		t.Errorf("诊断输出失败时退出码 = %d，期望 3", code)
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("诊断输出失败时 stdout 应为空，实际: %q", stdout.String())
+	}
+}
 
 // newE2EBackend 返回注入用 *github.Client 与请求计数器。
 // 计数器用于 TC-16 的"前置校验先于任何 API 请求"（fail-fast）断言。

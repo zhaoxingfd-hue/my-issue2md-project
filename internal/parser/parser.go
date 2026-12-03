@@ -69,7 +69,7 @@ func ParseURL(rawURL string) (Target, error) {
 
 	number, err := strconv.Atoi(segs[3])
 	if err != nil {
-		return Target{}, fmt.Errorf("%w: 非法编号 %q，得到 %q", ErrInvalidURL, segs[3], rawURL)
+		return Target{}, fmt.Errorf("%w: 非法编号 %q，得到 %q: %w", ErrInvalidURL, segs[3], rawURL, err)
 	}
 
 	return Target{Owner: segs[0], Repo: segs[1], Number: number, Kind: kind}, nil
