@@ -3,3 +3,7 @@
 .idea/
 *.DS_Store
 /my-issue2md-project
+
+# Go 构建产物（make build 在仓库根目录输出；Windows 为 issue2md.exe，Unix 为 issue2md）
+/issue2md
+/issue2md.exe
