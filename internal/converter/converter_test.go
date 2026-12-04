@@ -236,7 +236,7 @@ func TestConvertTC08AssemblyOrder(t *testing.T) {
 	if latest < 0 || reviewer < 0 || middle < 0 {
 		t.Fatalf("输出缺少测试条目:\n%s", got)
 	}
-	if !(latest < reviewer && reviewer < middle) {
+	if latest >= reviewer || reviewer >= middle {
 		t.Errorf("装配层改变了 Entries 输入顺序:\n%s", got)
 	}
 }

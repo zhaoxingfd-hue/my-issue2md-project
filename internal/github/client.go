@@ -70,7 +70,7 @@ func (c *Client) do(ctx context.Context, target parser.Target, path string, out 
 // out 必须是非 nil 的切片指针；每页显式设置 per_page=100（spec §3.3）。
 func (c *Client) getPaged(ctx context.Context, target parser.Target, path string, out any) error {
 	value := reflect.ValueOf(out)
-	if value.Kind() != reflect.Ptr || value.IsNil() || value.Elem().Kind() != reflect.Slice {
+	if value.Kind() != reflect.Pointer || value.IsNil() || value.Elem().Kind() != reflect.Slice {
 		return errors.New("分页输出必须是非 nil 的切片指针")
 	}
 	result := value.Elem()
