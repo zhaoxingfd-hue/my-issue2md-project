@@ -1,24 +1,47 @@
-# issue2md 标准构建入口（specs/001-core-functionality/tasks.md T1.1）
-# 默认目标：test —— 不带参数运行 make 等价于 make test
+# issue2md 标准构建入口。
+# 默认目标：test —— 不带参数运行 make 等价于 make test。
 #
-# CGO_ENABLED=1：Windows 上 go test -race 需要 cgo（本机需已安装 gcc）。
-# 经 make export 注入子进程环境，不改动全局 go env 设置。
+# Windows 上 go test -race 需要 CGO 和 gcc；仅通过 make 注入子进程环境，
+# 不修改全局 go env 设置。
 
-.PHONY: test build fmt vet web
+.DEFAULT_GOAL := test
+
+.PHONY: build cli web test lint docker-build clean fmt vet
 
 export CGO_ENABLED = 1
 
-test:
-	go test ./... -race
+GO ?= go
+GOLANGCI_LINT ?= golangci-lint
+DOCKER ?= docker
+BIN_DIR ?= bin
+CLI_BINARY ?= $(BIN_DIR)/issue2md-cli
+WEB_BINARY ?= $(BIN_DIR)/issue2md-web
+DOCKER_IMAGE ?= issue2md:latest
 
-build:
-	go build ./cmd/issue2md
+build: cli web
 
-fmt:
-	go fmt ./...
-
-vet:
-	go vet ./...
+cli:
+	mkdir -p $(BIN_DIR)
+	$(GO) build -o $(CLI_BINARY) ./cmd/issue2md
 
 web:
-	@echo web: placeholder - spec 4.1 US5 - not implemented yet
+	mkdir -p $(BIN_DIR)
+	$(GO) build -o $(WEB_BINARY) ./cmd/issue2mdweb
+
+test:
+	$(GO) test -race ./...
+
+lint:
+	$(GOLANGCI_LINT) run ./...
+
+docker-build:
+	$(DOCKER) build -t $(DOCKER_IMAGE) .
+
+clean:
+	rm -rf $(BIN_DIR) issue2md issue2md.exe
+
+fmt:
+	$(GO) fmt ./...
+
+vet:
+	$(GO) vet ./...
