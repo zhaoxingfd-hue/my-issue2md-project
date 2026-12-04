@@ -1,0 +1,53 @@
+# issue2md CI 流水线。
+# 触发：push 到 main，或任意 Pull Request（opened / synchronize / reopened）。
+# 健壮性：run 步骤默认以 bash -e 执行，任一步骤非零退出即作业失败；
+# make 在首个失败目标处停止，后续步骤被跳过——因此任何一步失败，
+# 整条流水线都失败。
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # 仅取消被新提交覆盖的 PR 运行；main 上的运行不打断。
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci:
+    name: test / lint / build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          # 版本单一来源于 go.mod（当前 1.27.4），避免 workflow 与模块双处维护。
+          go-version-file: go.mod
+          # 纯标准库项目，无 go.sum / 第三方模块，无需缓存。
+          cache: false
+
+      # ubuntu runner 不保证预装 golangci-lint，显式安装以支撑 make lint。
+      - name: Install golangci-lint
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh \
+            | sh -s -- -b "$(go env GOPATH)/bin" latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      # 顺序执行：test → lint → build。任一步失败，作业立即失败。
+      - name: Test (go test -race ./...)
+        run: make test
+
+      - name: Lint (golangci-lint run ./...)
+        run: make lint
+
+      - name: Build (cli + web)
+        run: make build
