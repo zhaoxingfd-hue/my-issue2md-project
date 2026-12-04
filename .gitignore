@@ -4,6 +4,7 @@
 *.DS_Store
 /my-issue2md-project
 
-# Go 构建产物（make build 在仓库根目录输出；Windows 为 issue2md.exe，Unix 为 issue2md）
+# Go 构建产物（make build 输出到 bin/；兼容清理旧版根目录产物）
+/bin/
 /issue2md
 /issue2md.exe
